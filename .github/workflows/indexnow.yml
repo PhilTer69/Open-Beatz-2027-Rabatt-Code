@@ -1,0 +1,66 @@
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - sitemap.xml
+      - robots.txt
+      - 'assets/**'
+      - script.js
+      - styles.css
+      - .github/workflows/indexnow.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-main
+  cancel-in-progress: true
+
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SITE: https://www.dosenbiergesicht.de/
+      INDEXNOW_KEY: 01fea3e9b4dcad12c7675e120d8eed11
+    steps:
+      - name: Wait for the updated public website
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in index.html sitemap.xml; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/$file" -o "/tmp/expected-$file"
+          done
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 10 "$SITE?indexnow_check=$GITHUB_SHA" -o /tmp/live-index.html &&
+               curl -fsS --max-time 10 "${SITE}sitemap.xml?indexnow_check=$GITHUB_SHA" -o /tmp/live-sitemap.xml &&
+               cmp -s /tmp/expected-index.html /tmp/live-index.html &&
+               cmp -s /tmp/expected-sitemap.xml /tmp/live-sitemap.xml &&
+               curl -fsS --max-time 10 "${SITE}${INDEXNOW_KEY}.txt" -o /tmp/live-key &&
+               [ "$(cat /tmp/live-key)" = "$INDEXNOW_KEY" ]; then
+              echo "Updated website and public key are live."
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::Public deployment could not be verified; no URL submitted."
+          exit 1
+      - name: Notify IndexNow
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=$(curl -sS --max-time 30 -o /tmp/indexnow-response -w '%{http_code}' --get 'https://api.indexnow.org/indexnow' \
+            --data-urlencode "url=$SITE" \
+            --data-urlencode "key=$INDEXNOW_KEY" \
+            --data-urlencode "keyLocation=${SITE}${INDEXNOW_KEY}.txt")
+          echo "IndexNow HTTP status: $status"
+          if [ "$status" != 200 ] && [ "$status" != 202 ]; then
+            cat /tmp/indexnow-response
+            exit 1
+          fi
+          echo "IndexNow accepted the URL (not a guarantee of indexing)." >> "$GITHUB_STEP_SUMMARY"
