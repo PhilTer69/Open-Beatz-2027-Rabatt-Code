@@ -1,0 +1,100 @@
+name: Google Search Console monitoring
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-console-monitor
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      GSC_PROPERTY: ${{ vars.GSC_PROPERTY || 'sc-domain:dosenbiergesicht.de' }}
+      SITE_URL: https://www.dosenbiergesicht.de/
+    steps:
+      - name: Check credentials
+        id: config
+        shell: bash
+        run: |
+          if [ -z "$GSC_SERVICE_ACCOUNT_JSON" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Search Console is not connected. Add the GSC_SERVICE_ACCOUNT_JSON repository secret."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Google authentication library
+        if: steps.config.outputs.ready == 'true'
+        run: python3 -m pip install 'google-auth[requests]>=2.40,<3'
+      - name: Inspect Google index and last crawl
+        if: steps.config.outputs.ready == 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone, timedelta
+          from urllib.request import urlopen
+          import xml.etree.ElementTree as ET
+          from google.oauth2.service_account import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+
+          credentials = Credentials.from_service_account_info(
+              json.loads(os.environ["GSC_SERVICE_ACCOUNT_JSON"]),
+              scopes=["https://www.googleapis.com/auth/webmasters.readonly"],
+          )
+          site = os.environ["SITE_URL"]
+          session = AuthorizedSession(credentials)
+          response = session.post(
+              "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+              json={"inspectionUrl": site, "siteUrl": os.environ["GSC_PROPERTY"], "languageCode": "de-DE"},
+              timeout=30,
+          )
+          response.raise_for_status()
+          result = response.json()["inspectionResult"]["indexStatusResult"]
+          last_crawl = result.get("lastCrawlTime")
+          verdict = result.get("verdict", "UNKNOWN")
+          lines = [
+              "## Google Search Console",
+              f"- URL: {site}",
+              f"- Index verdict: {verdict}",
+              f"- Coverage: {result.get('coverageState', 'unknown')}",
+              f"- Last crawl: {last_crawl or 'unknown'}",
+              f"- Google canonical: {result.get('googleCanonical', 'unknown')}",
+          ]
+          warnings = []
+          if verdict != "PASS":
+              warnings.append("Google does not report a passing index status.")
+          with urlopen(site + "sitemap.xml", timeout=20) as response:
+              root = ET.fromstring(response.read())
+          ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          for entry in root.findall("s:url", ns):
+              if entry.findtext("s:loc", namespaces=ns) == site:
+                  modified = entry.findtext("s:lastmod", namespaces=ns)
+                  if modified:
+                      lines.append(f"- Sitemap lastmod: {modified}")
+                      date = datetime.fromisoformat(modified.replace("Z", "+00:00"))
+                      if date.tzinfo is None:
+                          date = date.replace(tzinfo=timezone.utc)
+                      if last_crawl:
+                          crawl = datetime.fromisoformat(last_crawl.replace("Z", "+00:00"))
+                          if crawl < date and datetime.now(timezone.utc) - date >= timedelta(days=3):
+                              warnings.append("No reported Google crawl since the sitemap modification date (at least three days ago).")
+                      else:
+                          warnings.append("No last crawl time is available.")
+                  break
+          for warning in warnings:
+              print("::warning::" + warning)
+              lines.append("- Warning: " + warning)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
