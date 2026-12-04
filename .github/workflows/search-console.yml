@@ -43,6 +43,8 @@ jobs:
           import json, os
           from datetime import datetime, timezone, timedelta
           from urllib.request import urlopen
+          from urllib.error import HTTPError
+          from zoneinfo import ZoneInfo
           import xml.etree.ElementTree as ET
           from google.oauth2.service_account import Credentials
           from google.auth.transport.requests import AuthorizedSession
@@ -62,17 +64,20 @@ jobs:
           result = response.json()["inspectionResult"]["indexStatusResult"]
           last_crawl = result.get("lastCrawlTime")
           verdict = result.get("verdict", "UNKNOWN")
+          google_canonical = result.get("googleCanonical")
           lines = [
               "## Google Search Console",
               f"- URL: {site}",
               f"- Index verdict: {verdict}",
               f"- Coverage: {result.get('coverageState', 'unknown')}",
               f"- Last crawl: {last_crawl or 'unknown'}",
-              f"- Google canonical: {result.get('googleCanonical', 'unknown')}",
+              f"- Google canonical: {google_canonical or 'unknown'}",
           ]
           warnings = []
           if verdict != "PASS":
               warnings.append("Google does not report a passing index status.")
+          if google_canonical and google_canonical != site:
+              warnings.append(f"Google selected a different canonical URL; expected {site}.")
           with urlopen(site + "sitemap.xml", timeout=20) as response:
               root = ET.fromstring(response.read())
           ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
@@ -81,15 +86,55 @@ jobs:
                   modified = entry.findtext("s:lastmod", namespaces=ns)
                   if modified:
                       lines.append(f"- Sitemap lastmod: {modified}")
-                      date = datetime.fromisoformat(modified.replace("Z", "+00:00"))
-                      if date.tzinfo is None:
-                          date = date.replace(tzinfo=timezone.utc)
-                      if last_crawl:
-                          crawl = datetime.fromisoformat(last_crawl.replace("Z", "+00:00"))
-                          if crawl < date and datetime.now(timezone.utc) - date >= timedelta(days=3):
-                              warnings.append("No reported Google crawl since the sitemap modification date (at least three days ago).")
+                      modified_day = datetime.fromisoformat(modified.replace("Z", "+00:00")).date()
+                      local_zone = ZoneInfo("Europe/Berlin")
+                      # This record is written only after a substantive deployment is verified live.
+                      record_url = (
+                          f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/"
+                          f"{os.environ['GITHUB_SHA']}/.github/seo-publication.json"
+                      )
+                      published = None
+                      try:
+                          with urlopen(record_url, timeout=15) as record:
+                              raw = json.load(record)
+                          candidate = datetime.fromisoformat(raw["published_at"].replace("Z", "+00:00"))
+                          if (
+                              raw["url"] != site
+                              or candidate.utcoffset() is None
+                              or candidate.astimezone(local_zone).date() != modified_day
+                              or candidate > datetime.now(timezone.utc)
+                          ):
+                              warnings.append("Publication record does not match the live sitemap date or URL.")
+                          else:
+                              published = candidate.astimezone(timezone.utc)
+                      except HTTPError as exc:
+                          if exc.code != 404:
+                              warnings.append("Could not retrieve the publication record.")
+                      except (KeyError, ValueError, TypeError, AttributeError, OSError):
+                          warnings.append("Could not read the publication record.")
+
+                      if published:
+                          lines.append(f"- Substantive publication (UTC): {published.isoformat()}")
                       else:
+                          lines.append("- Publication precision: sitemap date only (Europe/Berlin)")
+                      if not last_crawl:
                           warnings.append("No last crawl time is available.")
+                      else:
+                          crawl = datetime.fromisoformat(last_crawl.replace("Z", "+00:00"))
+                          now = datetime.now(timezone.utc)
+                          if published:
+                              if crawl < published and now - published >= timedelta(hours=72):
+                                  warnings.append("No reported Google crawl since substantive publication at least 72 hours ago.")
+                          else:
+                              # For legacy sitemap dates, avoid a false claim about same-day order.
+                              day_end = datetime.combine(
+                                  modified_day + timedelta(days=1), datetime.min.time(), local_zone
+                              ).astimezone(timezone.utc)
+                              crawl_day = crawl.astimezone(local_zone).date()
+                              if now - day_end >= timedelta(hours=72) and crawl_day < modified_day:
+                                  warnings.append("No reported Google crawl since the sitemap modification date.")
+                              elif now - day_end >= timedelta(hours=72) and crawl_day == modified_day:
+                                  lines.append("- Same-day crawl order is unknown without an exact publication timestamp.")
                   break
           for warning in warnings:
               print("::warning::" + warning)
