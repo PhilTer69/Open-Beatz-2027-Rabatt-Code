@@ -1,62 +1,80 @@
-function copyCode() {
-  const codeElement = document.getElementById('loyaltyCode');
-  const code = codeElement.textContent.trim();
-  const status = document.getElementById('copyStatus');
+(() => {
+  const measurementId = 'G-1GSW1FLHVX';
+  const analyticsAllowed = () => window['ga-disable-' + measurementId] === false;
+  const statusTimers = new WeakMap();
+  const english = document.documentElement.lang === 'en';
+  const messages = english
+    ? { copied: 'Code copied ✓', manual: 'Code selected. Copy it to continue.' }
+    : { copied: 'Code kopiert ✓', manual: 'Code markiert. Du kannst ihn jetzt kopieren.' };
 
-  const showStatus = (message) => {
+  function trackCodeCopy(placement) {
+    if (!analyticsAllowed() || typeof window.gtag !== 'function') return;
+    try {
+      window.gtag('event', 'copy_code', { send_to: measurementId, placement });
+    } catch {
+      // Analytics must not interrupt copying or navigation.
+    }
+  }
+
+  function showStatus(status, message) {
+    clearTimeout(statusTimers.get(status));
     status.textContent = message;
-    setTimeout(() => {
-      status.textContent = '';
-    }, 2200);
-  };
-
-  // Capture consent at the time of the click; do not track earlier actions later.
-  const analyticsAllowed = window['ga-disable-G-1GSW1FLHVX'] === false;
-  const onCopied = () => {
-    showStatus('Code kopiert ✓');
-    if (analyticsAllowed) trackCodeCopy();
-  };
-
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(code)
-      .then(onCopied)
-      .catch(() => fallbackCopy(code, codeElement, showStatus, onCopied));
-    return;
+    statusTimers.set(status, setTimeout(() => { status.textContent = ''; }, 3500));
   }
 
-  fallbackCopy(code, codeElement, showStatus, onCopied);
-}
+  function copyWithLegacyClipboard(code) {
+    const field = document.createElement('textarea');
+    const focused = document.activeElement;
+    field.value = code;
+    field.readOnly = true;
+    Object.assign(field.style, { position: 'fixed', inset: '0 auto auto 0', opacity: '0' });
+    document.body.append(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      focused?.focus({ preventScroll: true });
+    }
+  }
 
-function fallbackCopy(code, codeElement, showStatus, onCopied) {
-  const textarea = document.createElement('textarea');
-  textarea.value = code;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
+  async function copyCode(button) {
+    const widget = button.closest('[data-copy-widget]');
+    const code = widget.querySelector('[data-code]');
+    const status = widget.querySelector('[data-copy-status]');
+    const value = code.textContent.trim();
+    const allowedAtActivation = analyticsAllowed();
+    let copied = false;
 
-  try {
-    const successful = document.execCommand('copy');
-    if (successful) onCopied();
-    else showStatus('Code bitte markieren und kopieren.');
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents(codeElement);
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      } catch {
+        copied = copyWithLegacyClipboard(value);
+      }
+    } else {
+      copied = copyWithLegacyClipboard(value);
+    }
+
+    if (copied) {
+      showStatus(status, messages.copied);
+      if (allowedAtActivation) trackCodeCopy(widget.dataset.copyWidget);
+      return;
+    }
+
     const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    showStatus('Code markiert – bitte kopieren.');
-  } finally {
-    textarea.remove();
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    showStatus(status, messages.manual);
   }
-}
 
-function trackCodeCopy() {
-  if (window['ga-disable-G-1GSW1FLHVX'] !== false || typeof window.gtag !== 'function') return;
-  try {
-    window.gtag('event', 'copy_code', { send_to: 'G-1GSW1FLHVX' });
-  } catch {
-    // Analytics must never interrupt copying.
-  }
-}
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-copy-button]');
+    if (button) void copyCode(button);
+  });
+})();

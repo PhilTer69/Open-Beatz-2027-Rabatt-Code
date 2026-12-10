@@ -5,10 +5,13 @@ on:
     branches: [main]
     paths:
       - index.html
+      - '**/index.html'
       - sitemap.xml
       - robots.txt
       - 'assets/**'
       - script.js
+      - calculator.js
+      - analytics.js
       - styles.css
       - .github/workflows/indexnow.yml
   workflow_dispatch:
@@ -28,39 +31,119 @@ jobs:
     env:
       SITE: https://www.dosenbiergesicht.de/
       INDEXNOW_KEY: 01fea3e9b4dcad12c7675e120d8eed11
+      BEFORE_SHA: ${{ github.event.before }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find changed pages
+        id: changes
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import xml.etree.ElementTree as ET
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          head = os.environ["GITHUB_SHA"]
+          before = os.environ.get("BEFORE_SHA")
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+              record = Path(".github/seo-publication.json")
+              if record.is_file():
+                  head = json.loads(record.read_text())["content_commit"]
+              before = git("rev-parse", head + "^")
+          if not before or before == "0" * 40:
+              before = git("rev-parse", head + "^")
+
+          changed = set(git("diff", "--name-only", before, head, "--").splitlines())
+          ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          site = urlsplit(os.environ["SITE"])
+          locations = []
+          shared = {"script.js", "analytics.js", "styles.css", "robots.txt"}
+          for location in ET.parse("sitemap.xml").findall("s:url/s:loc", ns):
+              url = urlsplit(location.text)
+              if url.scheme != site.scheme or url.netloc != site.netloc or not url.path.endswith("/"):
+                  raise SystemExit(f"Unexpected sitemap URL: {location.text}")
+              page = url.path.lstrip("/") + "index.html"
+              text = Path(page).read_text()
+              depends_on_changed_asset = any(
+                  path in text for path in changed if path.startswith("assets/")
+              )
+              uses_calculator = "calculator.js" in changed and "/calculator.js" in text
+              if page in changed or shared & changed or depends_on_changed_asset or uses_calculator:
+                  locations.append({"url": location.text, "path": page})
+
+          Path("/tmp/indexnow-pages.json").write_text(json.dumps(locations))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"count={len(locations)}", file=output)
+          print("Changed page URLs:", ", ".join(page["url"] for page in locations) or "none")
+          PY
+
       - name: Wait for the updated public website
-        shell: bash
+        if: steps.changes.outputs.count != '0'
         run: |
-          set -euo pipefail
-          for file in index.html sitemap.xml; do
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/$file" -o "/tmp/expected-$file"
-          done
-          for attempt in {1..40}; do
-            if curl -fsS --max-time 10 "$SITE?indexnow_check=$GITHUB_SHA" -o /tmp/live-index.html &&
-               curl -fsS --max-time 10 "${SITE}sitemap.xml?indexnow_check=$GITHUB_SHA" -o /tmp/live-sitemap.xml &&
-               cmp -s /tmp/expected-index.html /tmp/live-index.html &&
-               cmp -s /tmp/expected-sitemap.xml /tmp/live-sitemap.xml &&
-               curl -fsS --max-time 10 "${SITE}${INDEXNOW_KEY}.txt" -o /tmp/live-key &&
-               [ "$(cat /tmp/live-key)" = "$INDEXNOW_KEY" ]; then
-              echo "Updated website and public key are live."
-              exit 0
-            fi
-            sleep 12
-          done
-          echo "::error::Public deployment could not be verified; no URL submitted."
-          exit 1
+          python3 - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          import json, os, time
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          site = os.environ["SITE"]
+          key = os.environ["INDEXNOW_KEY"]
+          pages = json.loads(Path("/tmp/indexnow-pages.json").read_text())
+          expected = [(page["url"], Path(page["path"]).read_bytes()) for page in pages]
+          expected.append((site + "sitemap.xml", Path("sitemap.xml").read_bytes()))
+          expected.append((site + key + ".txt", Path(key + ".txt").read_bytes()))
+          commit = os.environ["GITHUB_SHA"]
+
+          def matches(entry):
+              url, content = entry
+              try:
+                  with urlopen(f"{url}?indexnow_check={commit}", timeout=10) as response:
+                      return response.read() == content
+              except OSError:
+                  return False
+
+          with ThreadPoolExecutor(max_workers=12) as executor:
+              for attempt in range(35):
+                  if all(list(executor.map(matches, expected))):
+                      print("Updated public pages, sitemap and key verified.")
+                      break
+                  time.sleep(10)
+              else:
+                  raise SystemExit("Public deployment could not be verified; no URLs submitted.")
+          PY
+
       - name: Notify IndexNow
-        shell: bash
+        if: steps.changes.outputs.count != '0'
         run: |
-          set -euo pipefail
-          status=$(curl -sS --max-time 30 -o /tmp/indexnow-response -w '%{http_code}' --get 'https://api.indexnow.org/indexnow' \
-            --data-urlencode "url=$SITE" \
-            --data-urlencode "key=$INDEXNOW_KEY" \
-            --data-urlencode "keyLocation=${SITE}${INDEXNOW_KEY}.txt")
-          echo "IndexNow HTTP status: $status"
-          if [ "$status" != 200 ] && [ "$status" != 202 ]; then
-            cat /tmp/indexnow-response
-            exit 1
-          fi
-          echo "IndexNow accepted the URL (not a guarantee of indexing)." >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          from urllib.request import Request, urlopen
+
+          site = os.environ["SITE"]
+          key = os.environ["INDEXNOW_KEY"]
+          pages = json.loads(Path("/tmp/indexnow-pages.json").read_text())
+          payload = {
+              "host": urlsplit(site).netloc,
+              "key": key,
+              "keyLocation": site + key + ".txt",
+              "urlList": [page["url"] for page in pages],
+          }
+          request = Request("https://api.indexnow.org/indexnow",
+                            data=json.dumps(payload).encode(),
+                            headers={"Content-Type": "application/json; charset=utf-8"},
+                            method="POST")
+          with urlopen(request, timeout=30) as response:
+              if response.status not in (200, 202):
+                  raise SystemExit(f"Unexpected IndexNow status: {response.status}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(f'IndexNow accepted {len(pages)} URL(s) (HTTP {response.status}).', file=summary)
+          PY
