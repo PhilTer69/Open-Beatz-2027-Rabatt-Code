@@ -34,7 +34,7 @@
         ? 'Trage einen Ticketpreis in Euro ein, zum Beispiel 189,00.'
         : feeCents === null
           ? 'Trage die Gebühr in Euro ein, zum Beispiel 6,90.'
-          : 'Wähle eine ganze Ticketanzahl zwischen 1 und 999.';
+          : `Wähle eine ganze Ticketanzahl zwischen ${quantity.min} und 999.`;
       message.hidden = false;
       outputs.forEach(output => { output.textContent = '–'; });
       return;
@@ -56,6 +56,8 @@
     const option = category.selectedOptions[0];
     price.value = option.dataset.price ?? '';
     fee.value = option.dataset.fee ?? '';
+    quantity.min = option.dataset.minQuantity ?? '1';
+    if (quantity.valueAsNumber < Number(quantity.min)) quantity.value = quantity.min;
     ticketEligible.checked = option.dataset.eligible === 'true';
     feeEligible.checked = option.dataset.feeEligible === 'true';
     feeEligible.disabled = !ticketEligible.checked;

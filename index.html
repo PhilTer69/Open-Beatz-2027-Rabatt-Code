@@ -63,7 +63,7 @@
   <link rel="stylesheet" href="/styles.css?v=7" />
   <script src="/analytics.js?v=1" defer></script>
   <script src="/script.js?v=6" defer></script>
-  <script src="/calculator.js?v=1" defer></script>
+  <script src="/calculator.js?v=2" defer></script>
 
   <script type="application/ld+json">
   {
@@ -251,6 +251,7 @@
         <h2 id="weihnachten-title">Open Beatz 2027 als Weihnachtsgeschenk</h2>
         <p>Wenn ihr im Sommer sowieso zusammen aufs Festival wollt, ist ein Ticket ein schönes Geschenk zu Weihnachten. Schreib die drei Tage vom 23. bis 25. Juli 2027 auf eine Karte und verschenk das Wochenende gleich mit. Falls noch offen ist, wer mitkommt oder ob ihr campt, kannst du auch einen selbst gemachten Gutschein schreiben und das Ticket später gemeinsam buchen.</p>
         <p>Für rabattfähige Festivaltickets gibt es im Dezember den <strong>regulären 10-%-Loyalty-Rabatt</strong>. Im <a href="#preisnachweis">Warenkorb vom 10.12.2026</a> waren das beim regulären Weekend Ticket <strong>19,59 € weniger</strong>. Der Code ist ein Preisnachlass beim Kauf. Für einen Gutschein zum Überreichen kannst du dir selbst eine Karte machen.</p>
+        <p>Falls du lieber einen offiziellen Wertgutschein verschenkst: Der Ticketshop listete am 10.12. Werte von <strong>50 €, 100 €, 150 € und 200 €</strong>. Laut Shop lassen sie sich für Tickets einlösen. Der 10-%-Code bezieht sich auf rabattfähige Festivaltickets.</p>
         <p>Wenn du das Ticket vorab kaufst, beachte die <a href="https://openbeatz.de/info/">offiziellen Regeln zum Kundenkonto und zur Personalisierung</a>. Für den Einlass muss der Name auf dem Ticket zum Ausweis der beschenkten Person passen.</p>
         <div class="copy-widget" data-copy-widget="christmas">
           <div class="code-card">
@@ -270,7 +271,7 @@
   <section id="rabattrechner" class="section alt" aria-labelledby="rechner-title">
     <div class="container guide-content">
       <h2 id="rechner-title">Open Beatz Rabattrechner</h2>
-      <p>Rechne deinen Ticketpreis für dich oder eure ganze Gruppe durch. Das reguläre Weekend Ticket ist mit den Werten aus dem <a href="#preisnachweis">Checkout vom 10.12.2026</a> vorbelegt. Bei anderen Kategorien kannst du die Werte aus deinem Warenkorb eintragen.</p>
+      <p>Rechne deinen Ticketpreis für dich oder eure ganze Gruppe durch. Beim regulären Weekend Ticket sind Preis, Gebühr und Rabattbasis aus dem <a href="#preisnachweis">Checkout vom 10.12.2026</a> voreingestellt. Für weitere Kategorien sind die an diesem Tag gelisteten Grundpreise hinterlegt. Ergänze deren Gebühr und Rabattberechtigung aus deinem Warenkorb.</p>
       <div class="calculator" data-calculator>
         <fieldset aria-describedby="calc-help" disabled>
           <legend>Deine Tickets</legend>
@@ -278,12 +279,29 @@
             <label for="calc-category">Ticketkategorie
               <select id="calc-category">
                 <option value="weekend" data-price="189,00" data-fee="6,90" data-eligible="true" data-fee-eligible="true">Weekend Ticket (regulär)</option>
-                <option value="vip-weekend">VIP Weekend Ticket</option>
-                <option value="two-days">2 Days Ticket</option>
-                <option value="vip-two-days">VIP 2 Days Ticket</option>
-                <option value="day">Day Ticket</option>
-                <option value="vip-day">VIP Day Ticket</option>
                 <option value="young" data-price="119,00">Young Generation Weekend Ticket</option>
+                <optgroup label="Reguläre Day- und 2-Days-Tickets">
+                  <option value="two-days-fri" data-price="173,00">2 Days Ticket · Fr + Sa</option>
+                  <option value="two-days-sat" data-price="167,00">2 Days Ticket · Sa + So</option>
+                  <option value="day-fri" data-price="83,00">Day Ticket · Freitag</option>
+                  <option value="day-sat" data-price="100,00">Day Ticket · Samstag</option>
+                  <option value="day-sun" data-price="77,00">Day Ticket · Sonntag</option>
+                </optgroup>
+                <optgroup label="VIP">
+                  <option value="vip-weekend" data-price="289,00">VIP Weekend Ticket</option>
+                  <option value="vip-two-days-fri" data-price="294,00">VIP 2 Days Ticket · Fr + Sa</option>
+                  <option value="vip-two-days-sat" data-price="285,00">VIP 2 Days Ticket · Sa + So</option>
+                  <option value="vip-day-fri-4" data-price="162,00">VIP Day Ticket · Freitag (4/10)</option>
+                  <option value="vip-day-fri-5" data-price="166,00">VIP Day Ticket · Freitag (5/10)</option>
+                  <option value="vip-day-sat" data-price="212,00">VIP Day Ticket · Samstag</option>
+                  <option value="vip-day-sun" data-price="154,00">VIP Day Ticket · Sonntag</option>
+                </optgroup>
+                <optgroup label="Gruppen-Special (ab 5 Tickets)">
+                  <option value="group-weekend" data-price="179,00" data-min-quantity="5">Gruppen-Weekend Ticket</option>
+                  <option value="group-fri" data-price="79,00" data-min-quantity="5">Gruppen-Day Ticket · Freitag</option>
+                  <option value="group-sat" data-price="96,00" data-min-quantity="5">Gruppen-Day Ticket · Samstag</option>
+                  <option value="group-sun" data-price="73,00" data-min-quantity="5">Gruppen-Day Ticket · Sonntag</option>
+                </optgroup>
                 <option value="custom">Eigenes Ticket / Angebot</option>
               </select>
             </label>
