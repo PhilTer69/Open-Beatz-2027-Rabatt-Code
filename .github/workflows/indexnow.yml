@@ -33,7 +33,7 @@ jobs:
       INDEXNOW_KEY: 01fea3e9b4dcad12c7675e120d8eed11
       BEFORE_SHA: ${{ github.event.before }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false

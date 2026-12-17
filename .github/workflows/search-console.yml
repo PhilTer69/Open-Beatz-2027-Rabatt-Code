@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/search-console.yml']
 
 permissions:
   contents: read
@@ -136,6 +139,64 @@ jobs:
                               elif now - day_end >= timedelta(hours=72) and crawl_day == modified_day:
                                   lines.append("- Same-day crawl order is unknown without an exact publication timestamp.")
                   break
+          # Inspect the other live sitemap URLs independently of the homepage.
+          from urllib.parse import urlsplit
+          origin = urlsplit(site)
+          guide_publication = datetime.fromisoformat("2026-12-16T06:58:16.634175+00:00")
+          guides = {"/camping/", "/ticketpreise/"}
+          now = datetime.now(timezone.utc)
+          local_zone = ZoneInfo("Europe/Berlin")
+          seen = {site}
+          for entry in root.findall("s:url", ns):
+              url = entry.findtext("s:loc", namespaces=ns)
+              if not url or url in seen:
+                  continue
+              parsed = urlsplit(url)
+              if (parsed.scheme, parsed.netloc) != (origin.scheme, origin.netloc) or parsed.query or parsed.fragment:
+                  continue
+              seen.add(url)
+              day_text = entry.findtext("s:lastmod", namespaces=ns)
+              try:
+                  check = session.post(
+                      "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+                      json={"inspectionUrl": url, "siteUrl": os.environ["GSC_PROPERTY"], "languageCode": "de-DE"},
+                      timeout=12,
+                  )
+                  check.raise_for_status()
+                  state = check.json()["inspectionResult"]["indexStatusResult"]
+                  verdict_guide = state.get("verdict", "unknown")
+                  canonical_guide = state.get("googleCanonical")
+                  crawl_guide = state.get("lastCrawlTime")
+                  lines += [
+                      "",
+                      f"### {url}",
+                      f"- Index verdict: {verdict_guide}",
+                      f"- Coverage: {state.get('coverageState', 'unknown')}",
+                      f"- Last crawl: {crawl_guide or 'unknown'}",
+                      f"- Google canonical: {canonical_guide or 'unknown'}",
+                      f"- Sitemap lastmod: {day_text or 'unknown'}",
+                  ]
+                  if verdict_guide != "PASS":
+                      warnings.append(f"{url}: Google does not report a passing index status.")
+                  if canonical_guide and canonical_guide != url:
+                      warnings.append(f"{url}: Google selected a different canonical URL.")
+                  if not day_text:
+                      continue
+                  day = datetime.fromisoformat(day_text.replace("Z", "+00:00")).date()
+                  exact = parsed.path in guides and day.isoformat() == "2026-12-16"
+                  threshold = guide_publication if exact else datetime.combine(
+                      day + timedelta(days=1), datetime.min.time(), local_zone
+                  ).astimezone(timezone.utc)
+                  crawl = datetime.fromisoformat(crawl_guide.replace("Z", "+00:00")) if crawl_guide else None
+                  if now - threshold >= timedelta(hours=72):
+                      if not crawl or (crawl < threshold if exact else crawl.astimezone(local_zone).date() < day):
+                          warnings.append(f"{url}: No reported Google crawl since substantive publication at least 72 hours ago.")
+                      elif not exact and crawl.astimezone(local_zone).date() == day:
+                          lines.append("- Same-day crawl order is unknown without an exact publication timestamp.")
+              except Exception as exc:
+                  code = getattr(getattr(exc, "response", None), "status_code", None)
+                  lines += ["", f"### {url}", "- URL inspection unavailable."]
+                  warnings.append(f"{url}: URL inspection failed ({code or type(exc).__name__}).")
           for warning in warnings:
               print("::warning::" + warning)
               lines.append("- Warning: " + warning)
