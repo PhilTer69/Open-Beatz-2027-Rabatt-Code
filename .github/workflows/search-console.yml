@@ -142,8 +142,30 @@ jobs:
           # Inspect the other live sitemap URLs independently of the homepage.
           from urllib.parse import urlsplit
           origin = urlsplit(site)
-          guide_publication = datetime.fromisoformat("2026-12-16T06:58:16.634175+00:00")
-          guides = {"/camping/", "/ticketpreise/"}
+          first_guide_publication = "2026-12-16T06:58:16.634175+00:00"
+          guide_publications = {
+              "/ticketpreise/": (first_guide_publication,),
+              "/camping/": (first_guide_publication, "2026-12-18T07:05:59+00:00"),
+          }
+
+          def guide_crawl_warning(path, day, crawl, now, local_zone):
+              # Keep the first known uncrawled update even if a later edit changes lastmod.
+              publications = sorted(
+                  datetime.fromisoformat(ts) for ts in guide_publications.get(path, ())
+              )
+              for published in publications:
+                  if published.astimezone(local_zone).date() <= day and (not crawl or crawl < published):
+                      if now - published >= timedelta(hours=72):
+                          return True, False
+              if any(p.astimezone(local_zone).date() == day for p in publications):
+                  return False, False
+              day_end = datetime.combine(
+                  day + timedelta(days=1), datetime.min.time(), local_zone
+              ).astimezone(timezone.utc)
+              if now - day_end < timedelta(hours=72):
+                  return False, False
+              crawl_day = crawl.astimezone(local_zone).date() if crawl else None
+              return (not crawl_day or crawl_day < day), crawl_day == day
           now = datetime.now(timezone.utc)
           local_zone = ZoneInfo("Europe/Berlin")
           seen = {site}
@@ -183,16 +205,12 @@ jobs:
                   if not day_text:
                       continue
                   day = datetime.fromisoformat(day_text.replace("Z", "+00:00")).date()
-                  exact = parsed.path in guides and day.isoformat() == "2026-12-16"
-                  threshold = guide_publication if exact else datetime.combine(
-                      day + timedelta(days=1), datetime.min.time(), local_zone
-                  ).astimezone(timezone.utc)
                   crawl = datetime.fromisoformat(crawl_guide.replace("Z", "+00:00")) if crawl_guide else None
-                  if now - threshold >= timedelta(hours=72):
-                      if not crawl or (crawl < threshold if exact else crawl.astimezone(local_zone).date() < day):
-                          warnings.append(f"{url}: No reported Google crawl since substantive publication at least 72 hours ago.")
-                      elif not exact and crawl.astimezone(local_zone).date() == day:
-                          lines.append("- Same-day crawl order is unknown without an exact publication timestamp.")
+                  overdue, unknown_order = guide_crawl_warning(parsed.path, day, crawl, now, local_zone)
+                  if overdue:
+                      warnings.append(f"{url}: No reported Google crawl since substantive publication at least 72 hours ago.")
+                  elif unknown_order:
+                      lines.append("- Same-day crawl order is unknown without an exact publication timestamp.")
               except Exception as exc:
                   code = getattr(getattr(exc, "response", None), "status_code", None)
                   lines += ["", f"### {url}", "- URL inspection unavailable."]
