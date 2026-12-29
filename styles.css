@@ -36,7 +36,6 @@ a { color: inherit; }
 }
 
 .hero {
-  min-height: 760px;
   position: relative;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -82,7 +81,7 @@ a { color: inherit; }
 }
 
 .hero-content {
-  padding: 100px 0 120px;
+  padding: clamp(32px, 4vw, 56px) 0 40px;
   position: relative;
   z-index: 2;
 }
@@ -96,10 +95,10 @@ a { color: inherit; }
 }
 
 h1 {
-  font-size: clamp(3.4rem, 9vw, 7.5rem);
-  line-height: .9;
+  font-size: clamp(2rem, 10.1vw, 6rem);
+  line-height: 1.02;
   letter-spacing: -.075em;
-  margin: 18px 0 30px;
+  margin: 12px 0 18px;
   max-width: 1000px;
 }
 
@@ -118,7 +117,7 @@ h1 span {
 
 .code-card {
   max-width: 760px;
-  margin-top: 42px;
+  margin-top: 24px;
   padding: 22px 22px 22px 26px;
   display: flex;
   gap: 24px;
@@ -142,13 +141,12 @@ h1 span {
 #loyaltyCode {
   display: block;
   margin-top: 5px;
-  font-size: clamp(1.5rem, 4vw, 2.6rem);
+  font-size: clamp(1.1rem, 6vw, 2.5rem);
   letter-spacing: .04em;
   overflow-wrap: anywhere;
 }
 
 button,
-.cta,
 .ticket-banner {
   border: 0;
   cursor: pointer;
@@ -227,12 +225,43 @@ button:hover { transform: translateY(-1px); }
   font-weight: 900;
 }
 
-.cta {
-  display: inline-block;
-  margin-top: 18px;
-  text-decoration: none;
-  color: var(--text);
+[id] { scroll-margin-top: 20px; }
+
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
 }
+
+.quick-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .94rem;
+  font-weight: 650;
+  text-underline-offset: .3em;
+  text-decoration-color: var(--accent);
+}
+
+.quick-links a:hover { color: var(--accent-2); }
+.hero strong, .subpage-header .lead a { color: var(--text); }
+.hero .ticket-banner strong { color: inherit; }
+.hero .code-check strong { color: var(--accent-2); }
+.hero .code-check { margin-top: 14px; }
+.price-note {
+  padding: clamp(20px, 3vw, 32px);
+  margin-top: 32px;
+  border-left: 3px solid var(--accent-2);
+  background: var(--card);
+  border-radius: 0 16px 16px 0;
+}
+.price-note h2 { font-size: clamp(1.5rem, 4vw, 2rem); }
+.price-note p { max-width: 76ch; color: var(--muted); margin: 12px 0; }
+.stage-list th:first-child { width: clamp(6.7rem, 28%, 12rem); }
+.stage-list td { text-wrap: pretty; }
+.checkout-proof .price-table { max-width: 520px; margin: 20px auto; }
+.section.archive { padding-top: 0; }
 
 .text-link {
   color: var(--accent-2);
@@ -264,7 +293,7 @@ button:hover { transform: translateY(-1px); }
 }
 
 .section {
-  padding: 100px 0;
+  padding: clamp(36px, 5vw, 68px) 0;
 }
 
 .alt {
@@ -277,7 +306,7 @@ button:hover { transform: translateY(-1px); }
   display: flex;
   gap: 22px;
   align-items: flex-start;
-  margin-bottom: 44px;
+  margin-bottom: 28px;
 }
 
 .section-heading > span {
@@ -374,8 +403,7 @@ footer {
 }
 
 @media (max-width: 760px) {
-  .hero { min-height: auto; }
-  .hero-content { padding: 70px 0 90px; }
+  .hero-content { padding: 28px 0; }
   .nav-actions { gap: 10px; }
   .nav-link { display: none; }
   .nav-ticket { padding: 9px 11px; font-size: .82rem; }
@@ -392,7 +420,20 @@ footer {
     width: 40px;
     height: 40px;
   }
-  .cta { text-align: center; }
+  .code-card { gap: 12px; padding: 16px; }
+  .hero .lead { font-size: 1rem; }
+  .hero .eyebrow { font-size: .68rem; letter-spacing: .1em; }
+  .section-heading { gap: 12px; }
+  .section-heading > div { min-width: 0; }
+  h2 { overflow-wrap: anywhere; hyphens: auto; }
+  .site-nav .nav-actions { justify-content: space-between; width: 100%; gap: 6px; }
+  .site-nav .nav-actions .nav-link { font-size: clamp(.78rem, 3.8vw, .94rem); }
+  .site-nav .nav-actions .nav-ticket { padding-inline: 8px; }
+  .code-check { font-size: .9rem; }
+  .copy-widget .code-value { font-size: clamp(1rem, 5vw, 1.9rem); }
+  .copy-widget .shop-action { white-space: normal; }
+  .step, .info-grid article { padding: 18px; }
+  .ticket-banner-copy small { letter-spacing: .06em; }
   .steps,
   .info-grid { grid-template-columns: 1fr; }
   .footer-inner { flex-direction: column; gap: 4px; }
@@ -617,15 +658,6 @@ footer {
   list-style: none;
 }
 
-.guide-callout, .gift-card {
-  padding: clamp(16px, 4vw, 32px);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: rgba(67,231,255,.055);
-}
-
-.gift-card { background: linear-gradient(135deg, rgba(183,108,255,.15), rgba(67,231,255,.06)); }
-
 .code-value {
   display: block;
   margin-top: 5px;
@@ -751,8 +783,6 @@ footer {
 [hidden] { display: none !important; }
 
 @media (max-width: 760px) {
-  .site-nav .nav-actions { gap: 6px 12px; }
-  .site-nav .nav-link { font-size: .88rem; }
   .calculator { grid-template-columns: minmax(0, 1fr); }
 }
 

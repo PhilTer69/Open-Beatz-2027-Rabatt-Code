@@ -45,7 +45,7 @@
     const eligible = ((ticketEligible.checked ? ticketCents : 0) +
       (ticketEligible.checked && feeEligible.checked ? feeCents : 0)) * count;
     const discount = Math.round(eligible / 10);
-    const amounts = { regular, discount: discount > 0 ? -discount : 0, reduced: regular - discount, saving: discount };
+    const amounts = { regular, discount: discount > 0 ? -discount : 0, reduced: regular - discount, average: Math.round((regular - discount) / count) };
 
     outputs.forEach(output => {
       output.textContent = currency.format(amounts[output.dataset.amount] / 100);

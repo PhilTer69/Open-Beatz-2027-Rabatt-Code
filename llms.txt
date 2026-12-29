@@ -6,10 +6,12 @@ Der am 28. Dezember 2026 dokumentierte Warenkorb zeigt ein reguläres Weekend Ti
 
 ## Rabatt und Ticketkauf
 
-- [Rabattcode und Einlöseanleitung](https://www.dosenbiergesicht.de/): 10-%-Code, Kopierfunktion, FAQ und Weihnachtsgeschenk-Ideen.
+- [Rabattcode und Einlöseanleitung](https://www.dosenbiergesicht.de/): 10-%-Code, Kopierfunktion und häufige Fragen zur Einlösung.
 - [Checkout-Nachweis](https://www.dosenbiergesicht.de/#preisnachweis): Screenshot des dokumentierten Weekend-Warenkorbs.
-- [Rabattrechner](https://www.dosenbiergesicht.de/#rabattrechner): Endpreis und Gesamtersparnis für mehrere Tickets.
+- [Rabattrechner](https://www.dosenbiergesicht.de/#rabattrechner): Endpreis, Rabatt und Durchschnittspreis pro Ticket.
 - [Ticketpreise](https://www.dosenbiergesicht.de/ticketpreise/): Ticketkategorien, Gebühren und dokumentierter Endpreis.
+- [Tageskarten vergleichen](https://www.dosenbiergesicht.de/ticketpreise/#tagesvergleich): Preisunterschiede zwischen zwei einzelnen Tagen und Mehrtagestickets.
+- [Gruppentickets](https://www.dosenbiergesicht.de/ticketpreise/#gruppen): Preisvergleich ab fünf Personen.
 - [Preisstufen](https://www.dosenbiergesicht.de/preisstufen/): Mit Warenkörben belegte Preisentwicklung.
 - [VIP-Vergleich](https://www.dosenbiergesicht.de/vip/): Leistungen, Aufpreis und Entscheidungshilfe.
 - [English discount guide](https://www.dosenbiergesicht.de/en/): Discount code, checkout instructions and documented price example.
@@ -17,7 +19,7 @@ Der am 28. Dezember 2026 dokumentierte Warenkorb zeigt ein reguläres Weekend Ti
 ## Festivalplanung
 
 - [Camping](https://www.dosenbiergesicht.de/camping/): Campingpässe, Zeltpakete und Anreise.
-- [Line-up](https://www.dosenbiergesicht.de/lineup/): Bestätigte Acts, Stages und Timetable-Infos.
+- [Line-up](https://www.dosenbiergesicht.de/lineup/): Bestätigte Acts nach Festivaltag und Bühne sowie Hinweise zum Timetable.
 - [Erfahrungen](https://www.dosenbiergesicht.de/erfahrungen/): Philipps Besuch 2026 und Tipps für die Planung 2027.
 - [Packliste](https://www.dosenbiergesicht.de/packliste/): Einlass, Festivalgelände, Camping und Gepäckregeln.
 
